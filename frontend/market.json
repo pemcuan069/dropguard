@@ -1,0 +1,11 @@
+{
+  "programId": "GV1FMGHRYBjQLaghE5fnGuYuCcpdt3GD5xEX3TwN16y",
+  "usdcMint": "3WQ8hCqTNwjrh8WzEZxyoZoUrd1miPcWfMkmFPUMEWZ",
+  "marketPda": "A1CcqU2FLqxtshG8VqKddX6VcWat6z34EFkAkEguYYdW",
+  "marketId": 195795316050939,
+  "targetPriceUsd": 74,
+  "question": "Will SOL be above $74 in 1 hour?",
+  "startPrice": 73.46,
+  "startPriceTime": "2026-12-01T05:20:30.000Z",
+  "endTs": 1796106030
+}

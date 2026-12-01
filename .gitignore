@@ -1,0 +1,8 @@
+node_modules/
+*.log
+devnet-wallet.json
+.DS_Store
+market-current.json
+market-74.json
+market-auto.json
+result-*.json

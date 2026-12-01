@@ -1,0 +1,18 @@
+{
+  "name": "dropguard",
+  "private": true,
+  "version": "0.1.0",
+  "description": "DropGuard - pasar prediksi devnet pm-AMM: Will SOL be above $X in 1 hour, dengan X = harga CoinGecko saat pasar dibuat?",
+  "main": "scripts/create-market.cjs",
+  "scripts": {
+    "balance": "node scripts/balance.cjs",
+    "market": "node scripts/create-market.cjs",
+    "trade": "node scripts/trade.cjs"
+  },
+  "dependencies": {
+    "@anchor-lang/core": "^1.0.0",
+    "@pm-amm/sdk": "^0.2.0",
+    "@solana/spl-token": "^0.4.0",
+    "@solana/web3.js": "^1.98.0"
+  }
+}

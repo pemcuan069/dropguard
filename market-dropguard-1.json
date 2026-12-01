@@ -1,0 +1,24 @@
+{
+  "project": "DropGuard",
+  "day": 1,
+  "question": "Apakah SOL akan jatuh lebih dari 20% dalam 1 jam ke depan?",
+  "durationSecs": 3600,
+  "depositUsdc": 50,
+  "buyYesUsdc": 5,
+  "buyNoUsdc": 5,
+  "marketId": 161406429807893,
+  "marketPda": "5vJejQ3cfEYhcWA5ekPfoDuPYNQ8mA1buZ8y6dBY5DFK",
+  "createSig": "52uU3tYL554up5LLC2RmvNk8sNREHrLpUnJfeZzip7RxcKGhLvubVLLKiUXhNaCsUBuThKdCGP1BhCiuFKq1FBDu",
+  "buyYesSig": "41cVBU82RvzRvejB5SacjAtvLkLDFDuNsFk4WU4Bqu5Bk6ejjwshxL4SUX7yuvo6ZUq1CNDmNQzDTCTQbXSpnYM5",
+  "buyNoSig": "2kWBETj1QYkKEgnuaBKkpCvbfMsPtbpSMkh6PBpHHNEArJmSvF4N8JZ5nSXovmV1v7q8yRFfgxAApBVNT6a4Fb5Q",
+  "marketUrl": "https://pm-amm-devnet.vercel.app/market/161406429807893",
+  "explorerMarketUrl": "https://explorer.solana.com/address/5vJejQ3cfEYhcWA5ekPfoDuPYNQ8mA1buZ8y6dBY5DFK?cluster=devnet",
+  "buyYesTxUrl": "https://explorer.solana.com/tx/41cVBU82RvzRvejB5SacjAtvLkLDFDuNsFk4WU4Bqu5Bk6ejjwshxL4SUX7yuvo6ZUq1CNDmNQzDTCTQbXSpnYM5?cluster=devnet",
+  "buyNoTxUrl": "https://explorer.solana.com/tx/2kWBETj1QYkKEgnuaBKkpCvbfMsPtbpSMkh6PBpHHNEArJmSvF4N8JZ5nSXovmV1v7q8yRFfgxAApBVNT6a4Fb5Q?cluster=devnet",
+  "createdAt": "2026-12-01T00:53:38.000Z",
+  "endTs": 1796090018,
+  "balancesBefore": {
+    "sol": 15.899877205,
+    "usdc": 1840.525566
+  }
+}
