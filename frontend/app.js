@@ -30,7 +30,9 @@ function fmt(n, d = 4) {
   return Number(n).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 function fmtUsd(n) {
-  return "$" + Number(n).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const v = Number(n);
+  if (!Number.isFinite(v)) return "-";
+  return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 const conn = new Connection(RPC_URL, "confirmed");
@@ -44,8 +46,19 @@ const readClient = PmAmmClient.fromProvider(
 
 let tradeClient = null;
 let connectedPubkey = null;
+// Mint YES/NO diturunkan dari market PDA di sini, bukan hanya saat
+// connectWallet() (Phantom). Jalur burner tidak pernah memanggil
+// connectWallet(), jadi sebelumnya yesMint/noMint tetap null dan
+// loadPositions() selalu membaca saldo 0 (getAssociatedTokenAddressSync
+// dengan mint null melempar, lalu ditangkap dan dikembalikan 0).
 let yesMint = null;
 let noMint = null;
+try {
+  yesMint = readClient.yesMint(MARKET_PDA);
+  noMint = readClient.noMint(MARKET_PDA);
+} catch (e) {
+  console.warn("Gagal menurunkan mint YES/NO dari market PDA:", e);
+}
 
 let burnerKp = null;
 let burnerClient = null;
@@ -122,6 +135,20 @@ if (rv) rv.textContent = "Cadangan: YES " + fmt(st.x / 1e6, 2) + " - NO " + fmt(
 } catch (e) {}
 }
 
+// Tampilkan harga awal + target pasar AKTIF (market.json) di bagian
+// Aturan harga v2, bukan angka yang di-hardcode di index.html.
+function updateRulePrice() {
+  const rulePrice = document.getElementById("ruleStartPrice");
+  if (rulePrice && Number.isFinite(START_PRICE)) rulePrice.textContent = fmtUsd(START_PRICE);
+  const ruleTarget = document.getElementById("ruleTargetPrice");
+  if (ruleTarget && Number.isFinite(TARGET_PRICE)) ruleTarget.textContent = fmtUsd(TARGET_PRICE);
+  const ruleTime = document.getElementById("ruleStartPriceTime");
+  if (ruleTime && MARKET.startPriceTime) {
+    const t = new Date(MARKET.startPriceTime);
+    ruleTime.textContent = "(CoinGecko SOL/USD, " + t.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WIB)";
+  }
+}
+
 async function loadSol() {
   const r = await fetch(COINGECKO_URL);
   const j = await r.json();
@@ -168,6 +195,20 @@ x.stroke();
 
 async function loadPositions() {
   if (!connectedPubkey) return;
+  // Pengaman: bila mint belum terisi, turunkan lagi di sini supaya
+  // posisi tidak diam-diam terbaca 0.
+  if (!yesMint || !noMint) {
+    try {
+      yesMint = readClient.yesMint(MARKET_PDA);
+      noMint = readClient.noMint(MARKET_PDA);
+    } catch (e) {
+      console.warn("Mint YES/NO belum tersedia, posisi tidak bisa dibaca:", e);
+    }
+  }
+  if (!yesMint || !noMint) {
+    $("positions").textContent = "Posisi wallet ini - mint YES/NO belum tersedia.";
+    return;
+  }
   const bal = async (mint) => {
     try {
       const b = await conn.getTokenAccountBalance(getAssociatedTokenAddressSync(mint, connectedPubkey));
@@ -292,11 +333,18 @@ d.className = "card";
 if (!mm) { d.textContent = mk.question + " - data belum tersedia."; el.appendChild(d); return; }
 const st = marketState(mm);
 const live = st.expired ? "berakhir" : "live - sisa " + Math.floor(st.secondsLeft / 60) + " mnt";
-d.innerHTML = "<b>" + mk.question + "</b><br/>Target " + fmtUsd(mk.targetPriceUsd || mk.startPrice) + " - YA " + (st.price * 100).toFixed(1) + "% - NO " + ((1 - st.price) * 100).toFixed(1) + "%<br/><span class='muted'>" + live + " - marketId " + mk.marketId + "</span>";
+// Entri tanpa target harga (mis. pasar day-1 yang pertanyaannya
+// soal penurunan >20%, bukan target $) tidak punya targetPriceUsd
+// maupun startPrice; fmtUsd(undefined) menghasilkan $NaN.
+// Sembunyikan segmen target bila tidak ada angka yang valid.
+const targetVal = Number(mk.targetPriceUsd ?? mk.targetPrice ?? mk.startPrice);
+const targetText = Number.isFinite(targetVal) ? "Target " + fmtUsd(targetVal) + " - " : "";
+d.innerHTML = "<b>" + mk.question + "</b><br/>" + targetText + "YA " + (st.price * 100).toFixed(1) + "% - NO " + ((1 - st.price) * 100).toFixed(1) + "%<br/><span class='muted'>" + live + " - marketId " + mk.marketId + "</span>";
 el.appendChild(d);
 });
 } catch (e) { el.textContent = "Gagal memuat Live Markets: " + (e && e.message ? e.message : e) }
 }
 
+updateRulePrice();
 refreshAll();
 setInterval(() => { if (!document.hidden) refreshAll(); }, REFRESH_MS);
