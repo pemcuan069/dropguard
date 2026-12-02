@@ -5,12 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>DropGuard — Pasar Latihan Devnet</title>
 <style>
-body { font-family: system-ui, sans-serif; max-width: 780px; margin: 24px auto; padding: 0 16px; color: #1a1a1a; }
+body { font-family: system-ui, sans-serif; max-width: 1120px; margin: 24px auto; padding: 0 16px; color: #1a1a1a; background: #eef1f5; }
 .muted { color: #555; }
-.card { border: 1px solid #ddd; border-radius: 12px; padding: 16px; margin: 12px 0; }
+.card { border: 1.5px solid #8b94a5; border-radius: 12px; padding: 16px; margin: 14px 0; background: #fff; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12); }
 .big { font-size: 28px; font-weight: 700; }
-.row { display: flex; gap: 12px; flex-wrap: wrap; }
-.row .card { flex: 1; min-width: 200px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; align-items: stretch; }
+.row .card { flex: 1; min-width: 200px; display: flex; flex-direction: column; }
+.price-label { white-space: nowrap; }
+footer { margin: 28px 0 8px; text-align: center; }
+.live-card { padding: 12px 14px; margin: 10px 0; }
+.row .card .grow { flex: 1; }
 button { padding: 10px 16px; font-size: 16px; border-radius: 8px; border: 1px solid #999; cursor: pointer; background: #fff; }
 button.buy-yes { background: #e6f7e6; border-color: #2e7d32; }
 button.buy-no { background: #fdecea; border-color: #b71c1c; }
@@ -26,50 +30,54 @@ code { word-break: break-all; }
 <p class="muted">Pasar latihan — <strong>devnet saja</strong>. Bukan mainnet, bukan lomba.</p>
 <div class="warn">Halaman latihan (devnet saja). Dompet burner dibuat otomatis di browser ini dan kuncinya disimpan di localStorage browser ini. Jangan pernah memasukkan seed phrase di mana pun.</div>
 <div class="card">
-<div class="muted">Pertanyaan pasar pasar (marketId <span id="marketId">…</span>)</div>
-<h2 id="question">…</h2>
-<div>Berakhir: <span id="endTime">…</span> (<span id="countdown">…</span>)</div>
-<div class="muted">PDA pasar: <code id="pda">…</code></div>
-<div>Status pasar: <span id="marketStatus">…</span></div>
+<div class="muted">ID pasar: <span id="marketId">Memuat...</span></div>
+<h2 id="question">Memuat...</h2>
+<div>Berakhir: <span id="endTime">Memuat...</span> (<span id="countdown">Memuat...</span>)</div>
+<div class="muted">PDA pasar: <code id="pda">Memuat...</code></div>
+<div>Status pasar: <span id="marketStatus">Memuat...</span></div>
 </div>
 <div class="row">
 <div class="card">
-<div class="muted">Price To Beat (target X)</div>
+<div class="muted price-label" id="priceToBeatLabel">Price To Beat (target $73.00)</div>
 
-<div class="big" id="targetPrice">...</div>
-<div class="muted">Live Price (CoinGecko SOL/USD)</div>
+<div class="big" id="targetPrice">Memuat...</div>
+<div class="muted price-label">Harga live SOL (CoinGecko)</div>
 
-<div class="big" id="solPrice">…</div>
-<div id="priceDiff">...</div>
-<div id="solChange">…</div>
-<canvas id="priceChart" width="700" height="120" style="width: 100%; border: 1px solid #ddd; border-radius: 8px;"></canvas>
+<div class="big" id="solPrice">Memuat...</div>
+<div id="priceDiff">Memuat...</div>
+<div id="solChange">Memuat...</div>
+<div class="muted">Grafik harga SOL (CoinGecko)</div>
+<canvas id="priceChart" width="700" height="120" style="width: 100%; border: 1px solid #9aa3b2; border-radius: 8px;"></canvas>
+<div class="muted" id="chartNote">Memuat grafik...</div>
 </div>
 <div class="card">
-<div class="muted">Harga YES (per 1 token YES)</div>
-<div class="big" id="yesPrice">…</div>
-<div id="yesPct">…</div>
+<div class="muted price-label">Harga YA (per 1 token YA)</div>
+<div class="big" id="yesPrice">Memuat...</div>
+<div id="yesPct">Memuat...</div>
+<div class="muted grow">1 token YA + 1 token TIDAK = 1 mUSDC.</div>
 </div>
 <div class="card">
-<div class="muted">Harga NO (per 1 token NO)</div>
-<div class="big" id="noPrice">…</div>
-<div id="noPct">…</div>
+<div class="muted price-label">Harga TIDAK (per 1 token TIDAK)</div>
+<div class="big" id="noPrice">Memuat...</div>
+<div id="noPct">Memuat...</div>
+<div class="muted grow">1 token YA + 1 token TIDAK = 1 mUSDC.</div>
 </div>
 </div>
 
 <div class="card">
 <h3>Order Book (indikatif)</h3>
-<div id="obYes">...</div>
-<div id="obNo">...</div>
-<div id="reserves" class="muted">...</div>
+<div id="obYes">Memuat...</div>
+<div id="obNo">Memuat...</div>
+<div id="reserves" class="muted">Memuat...</div>
 </div>
 
 <div class="card">
 <h3>Aturan harga v2 (bahasa sederhana)</h3>
 <ul>
-<li>Harga awal SOL: <strong id="ruleStartPrice">$72.32</strong> <span id="ruleStartPriceTime">(CoinGecko SOL/USD, 2 Des 2026 pukul 09:24 WIB)</span>.</li>
+<li>Harga awal SOL: <strong id="ruleStartPrice">$72.32</strong> <span id="ruleStartPriceTime">(CoinGecko SOL/USD, 2 Desember 2026 pukul 09.24 WIB)</span>.</li>
 <li>Target harga: <strong id="ruleTargetPrice">$73.00</strong> (CoinGecko SOL/USD).</li>
-<li><strong>YA menang</strong> kalau harga akhir SOL (CoinGecko SOL/USD) di atas <strong>X</strong> saat pasar berakhir.</li>
-<li><strong>TIDAK menang</strong> kalau harga akhir SOL X atau kurang.</li>
+<li><strong>YA menang</strong> kalau harga akhir SOL (CoinGecko SOL/USD) di atas <strong id="ruleWinYes">$73.00</strong> saat pasar berakhir.</li>
+<li><strong>TIDAK menang</strong> kalau harga akhir SOL <strong id="ruleWinNo">$73.00</strong> atau kurang.</li>
 <li>Harga 1 token YES ditambah harga 1 token NO = 1 mUSDC.</li>
 <li>Pasar lama 2664424323133888 dan 178329294738080 tetap memakai aturan lama (turun lebih dari 20%) saat ditutup.</li>
 </ul>
@@ -78,13 +86,13 @@ code { word-break: break-all; }
 <h3>Wallet (devnet saja)</h3>
 <button id="connectBtn">Sambungkan Wallet (Phantom, devnet)</button>
 <div id="walletAddr" class="muted">Belum tersambung.</div>
-<div id="positions">Posisi: sambungkan wallet untuk melihat YES / NO / mUSDC.</div>
+<div id="positions">Posisi: sambungkan wallet untuk melihat YA / TIDAK / mUSDC.</div>
 
-<div id="burnerAddr" class="muted">Dompet burner: membuat...</div>
-<div id="burnerBal" class="muted">...</div>
+<div class="muted">Dompet burner: <span id="burnerAddr">Memuat...</span></div>
+<div id="burnerBal" class="muted">Memuat...</div>
 <div style="margin-top: 8px;">
-<button id="burnerCopyBtn">Salin alamat burner</button>
-<button id="burnerNewBtn">Buat dompet burner baru</button>
+<button id="burnerCopyBtn" class="big">Salin alamat burner</button>
+<button id="burnerNewBtn" class="big">Buat dompet burner baru</button>
 </div>
 
 </div>
@@ -92,14 +100,14 @@ code { word-break: break-all; }
 <h3>Beli</h3>
 <label>Jumlah (mUSDC): <input id="amount" type="number" min="0.1" step="0.1" value="5" /></label>
 <div class="row" style="margin-top: 10px">
-<button id="buyYesBtn" class="buy-yes big">Trade Up - Beli YA</button>
-<button id="buyNoBtn" class="buy-no big">Trade Down - Beli TIDAK</button>
+<button id="buyYesBtn" class="buy-yes big">Beli YA</button>
+<button id="buyNoBtn" class="buy-no big">Beli TIDAK</button>
 </div>
 <p class="muted">Dompet burner aktif: beli ditandatangani otomatis tanpa popup Phantom. Phantom tetap tersedia lewat tombol Sambungkan Wallet. Pembelian tidak dilakukan otomatis - hanya kalau tombol di atas ditekan.</p>
 </div>
 
 <div class="card">
-<h3>Add Liquidity</h3>
+<h3>Tambah Likuiditas</h3>
 <label>Jumlah (mUSDC): <input id="liqAmount" type="number" min="1" step="1" value="10" /></label>
 <button id="addLiqBtn">Tambah likuiditas</button>
 <div class="muted">Menambah likuiditas ke pasar aktif dengan dompet burner (devnet).</div>
@@ -118,5 +126,6 @@ code { word-break: break-all; }
 <script>window.addEventListener("error",function(e){var el=document.getElementById("status");if(el){el.textContent="Error halaman: "+(e.message||e.filename);}});window.addEventListener("unhandledrejection",function(e){var el=document.getElementById("status");if(el){el.textContent="Error janji: "+(e.reason&&e.reason.message?e.reason.message:e.reason);}});</script>
 <script type="module" src="/buffer-shim.js"></script>
 <script type="module" src="/app.js"></script>
+<footer class="muted">DropGuard — pasar latihan, devnet saja (bukan mainnet). Kode sumber: <a href="https://github.com/pemcuan069/dropguard">github.com/pemcuan069/dropguard</a></footer>
 </body>
 </html>

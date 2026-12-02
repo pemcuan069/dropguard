@@ -17,7 +17,7 @@ const PROGRAM_ID = new PublicKey(MARKET.programId);
 const USDC_MINT = new PublicKey(MARKET.usdcMint);
 const MARKET_PDA = new PublicKey(MARKET.marketPda);
 const START_PRICE = MARKET.startPrice; // harga awal CoinGecko saat pasar dibuat
-// Aturan sekarang: YA menang bila harga akhir CoinGecko SOL/USD di atas X, TIDAK bila X atau kurang.
+// Aturan sekarang: YA menang bila harga akhir CoinGecko SOL/USD di atas target, TIDAK bila target atau kurang.
 const TARGET_PRICE = MARKET.targetPriceUsd ?? MARKET.startPrice;
 const RPC_URL = "https://api.devnet.solana.com";
 const COINGECKO_URL = "https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd";
@@ -33,6 +33,13 @@ function fmtUsd(n) {
   const v = Number(n);
   if (!Number.isFinite(v)) return "-";
   return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// Satu format tanggal/waktu untuk seluruh halaman: "2 Desember 2026 pukul 10.24 WIB".
+function fmtTanggalWIB(d) {
+  const parts = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(d);
+  const g = (t) => { const p = parts.find((x) => x.type === t); return p ? p.value : ""; };
+  return g("day") + " " + g("month") + " " + g("year") + " pukul " + g("hour") + "." + g("minute") + " WIB";
 }
 
 const conn = new Connection(RPC_URL, "confirmed");
@@ -71,9 +78,9 @@ const b = await getBalances(conn, burnerKp.publicKey);
 const a = $("burnerAddr");
 if (a) a.textContent = burnerKp.publicKey.toBase58();
 const s = $("burnerBal");
-if (s) s.textContent = b.sol.toFixed(4) + " SOL, " + b.usdc.toFixed(2) + " mUSDC";
+if (s) s.textContent = fmt(b.sol, 2) + " SOL, " + fmt(b.usdc, 2) + " mUSDC";
 const w = $("walletAddr");
-if (w) w.textContent = "Burner: " + burnerKp.publicKey.toBase58();
+if (w && walletMode === "burner") w.textContent = "Dompet burner aktif.";
 } catch (e) {}
 }
 async function initBurner() {
@@ -87,7 +94,7 @@ connectedPubkey = burnerKp.publicKey;
 walletMode = "burner";
 await refreshBurner();
 const b = f.balances;
-setStatus(f.fund && f.fund.funded ? "Dompet burner siap - didanai " + f.fund.usdc + " mUSDC + " + f.fund.sol + " SOL." : "Dompet burner siap - saldo " + b.sol.toFixed(4) + " SOL, " + b.usdc.toFixed(2) + " mUSDC.");
+setStatus(f.fund && f.fund.funded ? "Dompet burner siap - didanai " + fmt(f.fund.usdc, 2) + " mUSDC + " + fmt(f.fund.sol, 2) + " SOL." : "Dompet burner siap - saldo " + fmt(b.sol, 2) + " SOL, " + fmt(b.usdc, 2) + " mUSDC.");
 await refreshAll();
 } catch (e) {
 setStatus("Dompet burner gagal: " + (e && e.message ? e.message : e));
@@ -112,14 +119,14 @@ async function loadMarket() {
   $("noPct").textContent = "≈ " + (no * 100).toFixed(1) + "% (peluang menurut pasar)";
   const endTs = Number(String(m.endTs));
   const endDate = new Date(endTs * 1000);
-  $("endTime").textContent = endDate.toLocaleString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB";
+  $("endTime").textContent = fmtTanggalWIB(endDate);
   const remain = endTs - Math.floor(Date.now() / 1000);
   $("countdown").textContent =
     remain > 0 ? "sisa " + Math.floor(remain / 60) + " mnt " + (remain % 60) + " dtk" : "sudah berakhir";
   $("marketStatus").textContent = m.resolved
 
     ? "selesai — pemenang: " + (Number(m.winningSide) === 1 ? "YA" : "TIDAK")
-    : "masih berjalan";
+    : (remain <= 0 ? "sudah berakhir" : "masih berjalan");
 
 try {
 const now = Math.floor(Date.now() / 1000);
@@ -127,12 +134,17 @@ const st = marketState(m, now);
 const qy = quoteSwap(m, "usdcToYes", 5000000, now);
 const qn = quoteSwap(m, "usdcToNo", 5000000, now);
 const oy = $("obYes");
-if (oy) oy.textContent = "YA 5 mUSDC -> " + fmt(qy.out / 1e6, 2) + " YES (rata-rata " + fmt(qy.avgPrice, 4) + ")";
+if (oy) oy.textContent = "YA 5 mUSDC -> " + fmt(qy.out / 1e6, 2) + " YA (rata-rata " + fmt(qy.avgPrice, 4) + ")";
 const on = $("obNo");
-if (on) on.textContent = "TIDAK 5 mUSDC -> " + fmt(qn.out / 1e6, 2) + " NO (rata-rata " + fmt(qn.avgPrice, 4) + ")";
+if (on) on.textContent = "TIDAK 5 mUSDC -> " + fmt(qn.out / 1e6, 2) + " TIDAK (rata-rata " + fmt(qn.avgPrice, 4) + ")";
 const rv = $("reserves");
-if (rv) rv.textContent = "Cadangan: YES " + fmt(st.x / 1e6, 2) + " - NO " + fmt(st.y / 1e6, 2) + " - peluang YA " + (st.price * 100).toFixed(1) + "%";
-} catch (e) {}
+if (rv) rv.textContent = "Cadangan: YA " + fmt(st.x / 1e6, 2) + " - TIDAK " + fmt(st.y / 1e6, 2) + " - peluang YA " + (st.price * 100).toFixed(1) + "%";
+} catch (e) {
+  const obMsg = endTs * 1000 <= Date.now() ? "Order Book belum tersedia (pasar sudah berakhir)." : "Order Book belum tersedia.";
+  const _oy = $("obYes"); if (_oy) _oy.textContent = obMsg;
+  const _on = $("obNo"); if (_on) _on.textContent = obMsg;
+  const _rv = $("reserves"); if (_rv) _rv.textContent = obMsg;
+}
 }
 
 // Tampilkan harga awal + target pasar AKTIF (market.json) di bagian
@@ -142,10 +154,12 @@ function updateRulePrice() {
   if (rulePrice && Number.isFinite(START_PRICE)) rulePrice.textContent = fmtUsd(START_PRICE);
   const ruleTarget = document.getElementById("ruleTargetPrice");
   if (ruleTarget && Number.isFinite(TARGET_PRICE)) ruleTarget.textContent = fmtUsd(TARGET_PRICE);
+  const rwy = document.getElementById("ruleWinYes"); if (rwy) rwy.textContent = fmtUsd(TARGET_PRICE);
+  const rwn = document.getElementById("ruleWinNo"); if (rwn) rwn.textContent = fmtUsd(TARGET_PRICE);
   const ruleTime = document.getElementById("ruleStartPriceTime");
   if (ruleTime && MARKET.startPriceTime) {
     const t = new Date(MARKET.startPriceTime);
-    ruleTime.textContent = "(CoinGecko SOL/USD, " + t.toLocaleString("id-ID", { timeZone: "Asia/Jakarta", day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" }) + " WIB)";
+    ruleTime.textContent = "(CoinGecko SOL/USD, " + fmtTanggalWIB(t) + ")";
   }
 }
 
@@ -170,7 +184,13 @@ drawChart();
 
 function drawChart() {
 const c = $("priceChart");
-if (!c || priceHist.length < 2) return;
+if (!c) return;
+  const cn = document.getElementById("chartNote");
+  if (priceHist.length < 2) {
+    if (cn) cn.textContent = "Grafik akan muncul setelah beberapa pembaruan harga.";
+    return;
+  }
+  if (cn) cn.textContent = "";
 const x = c.getContext("2d");
 const w = c.width;
 const h = c.height;
@@ -206,7 +226,7 @@ async function loadPositions() {
     }
   }
   if (!yesMint || !noMint) {
-    $("positions").textContent = "Posisi wallet ini - mint YES/NO belum tersedia.";
+    $("positions").textContent = "Posisi wallet ini - mint YA/TIDAK belum tersedia.";
     return;
   }
   const bal = async (mint) => {
@@ -221,7 +241,7 @@ async function loadPositions() {
   const no = await bal(noMint);
   const usdc = await bal(USDC_MINT);
   $("positions").textContent =
-    "Posisi wallet ini — YES: " + fmt(yes, 6) + " · NO: " + fmt(no, 6) + " · mUSDC: " + fmt(usdc, 2);
+    "Posisi wallet ini — YA: " + fmt(yes, 6) + " · TIDAK: " + fmt(no, 6) + " · mUSDC: " + fmt(usdc, 2);
 }
 
 async function connectWallet() {
@@ -280,17 +300,39 @@ async function refreshAll() {
   if (refreshing) return;
   refreshing = true;
   try {
-    await loadMarket();
-    await loadSol();
-    if (connectedPubkey) await loadPositions();
-    setStatus("Data diperbarui " + new Date().toLocaleTimeString("id-ID", { timeZone: "Asia/Jakarta" }) + " WIB. Refresh otomatis tiap 20 detik.");
+    await Promise.allSettled([loadMarket(), loadSol(), ...(connectedPubkey ? [loadPositions()] : [])]);
+    setStatus("Data diperbarui " + fmtTanggalWIB(new Date()) + ". Refresh otomatis tiap 20 detik.");
   } catch (e) {
     setStatus("Gagal memuat data (mungkin RPC devnet membatasi — 429): " + (e && e.message ? e.message : e) + ". Coba lagi beberapa detik lagi.");
+    ["obYes", "obNo", "reserves"].forEach((id) => { const el = document.getElementById(id); if (el && el.textContent === "Memuat...") el.textContent = "Order Book belum tersedia."; });
   } finally {
     refreshing = false;
   }
 }
 
+// Tampilkan data pasar dari market.json langsung (tanpa menunggu RPC/CoinGecko),
+// supaya halaman tidak terlihat kosong saat dibuka. Data on-chain menimpa nilai
+// ini begitu refreshAll() selesai.
+function renderStaticMarket() {
+  const endDate = new Date(Number(MARKET.endTs) * 1000);
+  const remain = Number(MARKET.endTs) - Math.floor(Date.now() / 1000);
+  $("question").textContent = MARKET.question;
+  $("marketId").textContent = String(MARKET.marketId);
+  $("pda").textContent = MARKET_PDA.toBase58();
+  const tp = $("targetPrice");
+  if (tp) tp.textContent = fmtUsd(TARGET_PRICE);
+  const ptb = document.getElementById("priceToBeatLabel");
+  if (ptb) ptb.textContent = "Price To Beat (target " + fmtUsd(TARGET_PRICE) + ")";
+  const et = $("endTime");
+  if (et) et.textContent = fmtTanggalWIB(endDate);
+  const cd = $("countdown");
+  if (cd) cd.textContent = remain > 0 ? "sisa " + Math.floor(remain / 60) + " mnt " + (remain % 60) + " dtk" : "sudah berakhir";
+  const ms = $("marketStatus");
+  if (ms) ms.textContent = remain > 0 ? "masih berjalan" : "sudah berakhir";
+  updateRulePrice();
+}
+
+renderStaticMarket();
 $("question").textContent = MARKET.question;
 $("marketId").textContent = String(MARKET.marketId);
 $("pda").textContent = MARKET_PDA.toBase58();
@@ -313,7 +355,7 @@ if (!tradeClient) { setStatus("Dompet burner belum siap."); return; }
 const amt = Number($("liqAmount").value);
 if (!Number.isFinite(amt) || amt <= 0) { setStatus("Jumlah likuiditas tidak valid."); return; }
 try {
-setStatus("Menambah likuiditas " + amt + " mUSDC...");
+setStatus("Menambah likuiditas " + fmt(amt, 2) + " mUSDC...");
 const sig = await tradeClient.send.depositLiquidity(MARKET_PDA, amt);
 setStatus("Likuiditas ditambah. Signature: " + sig);
 await refreshAll();
@@ -329,20 +371,24 @@ el.innerHTML = "";
 list.forEach((mm, i) => {
 const mk = MARKETS[i];
 const d = document.createElement("div");
-d.className = "card";
-if (!mm) { d.textContent = mk.question + " - data belum tersedia."; el.appendChild(d); return; }
+d.className = "card live-card";
+if (!mm) { d.textContent = mk.question + " — data belum tersedia. Berakhir: " + (mk.endTs ? fmtTanggalWIB(new Date(Number(mk.endTs) * 1000)) : "tidak diketahui") + "."; el.appendChild(d); return; }
 const st = marketState(mm);
-const live = st.expired ? "berakhir" : "live - sisa " + Math.floor(st.secondsLeft / 60) + " mnt";
+const endText = mk.endTs ? fmtTanggalWIB(new Date(Number(mk.endTs) * 1000)) : "tidak diketahui";
+    const live = st.winner ? "Selesai — pemenang: " + (st.winner === "yes" ? "YA" : "TIDAK") : (st.expired ? "Sudah berakhir" : "Berlangsung — sisa " + Math.floor(st.secondsLeft / 60) + " mnt");
 // Entri tanpa target harga (mis. pasar day-1 yang pertanyaannya
 // soal penurunan >20%, bukan target $) tidak punya targetPriceUsd
 // maupun startPrice; fmtUsd(undefined) menghasilkan $NaN.
 // Sembunyikan segmen target bila tidak ada angka yang valid.
 const targetVal = Number(mk.targetPriceUsd ?? mk.targetPrice ?? mk.startPrice);
 const targetText = Number.isFinite(targetVal) ? "Target " + fmtUsd(targetVal) + " - " : "";
-d.innerHTML = "<b>" + mk.question + "</b><br/>" + targetText + "YA " + (st.price * 100).toFixed(1) + "% - NO " + ((1 - st.price) * 100).toFixed(1) + "%<br/><span class='muted'>" + live + " - marketId " + mk.marketId + "</span>";
+d.innerHTML = "<b>" + mk.question + "</b><br/>" + targetText + "YA " + (st.price * 100).toFixed(1) + "% — TIDAK " + ((1 - st.price) * 100).toFixed(1) + "%<br/><span class='muted'>" + live + " · Berakhir: " + endText + "</span>";
 el.appendChild(d);
 });
-} catch (e) { el.textContent = "Gagal memuat Live Markets: " + (e && e.message ? e.message : e) }
+} catch (e) {
+      console.warn("Live Markets gagal dimuat:", e);
+      el.textContent = "Live Markets belum tersedia (RPC devnet membatasi permintaan — coba lagi sebentar lagi).";
+    }
 }
 
 updateRulePrice();
