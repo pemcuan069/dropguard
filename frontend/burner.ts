@@ -25,6 +25,32 @@ import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import { PmAmmClient } from "@pm-amm/sdk";
 import bs58 from "bs58";
 
+// Layanan pendanaan SOL devnet di Codespace (lihat sol-faucet/README.md).
+// Faucet pm-AMM hanya memberi mUSDC; layanan ini memberi 0,03 SOL sekali
+// per alamat burner, sesudah alamat itu memegang mUSDC dari faucet pm-AMM.
+export const SOL_FUNDER_URL =
+  "https://automatic-fiesta-4jvx764wxgw53qxr-8787.app.github.dev";
+
+export async function requestSolFunding(owner: PublicKey): Promise<{
+  funded: boolean;
+  signature?: string;
+  reason?: string;
+}> {
+  try {
+    const res = await fetch(`${SOL_FUNDER_URL}/fund`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ address: owner.toBase58() }),
+    });
+    const body = await res.json().catch(() => ({} as any));
+    if (!res.ok)
+      return { funded: false, reason: body.error ?? body.code ?? `layanan SOL ${res.status}` };
+    return { funded: true, signature: body.signature };
+  } catch (e) {
+    return { funded: false, reason: `layanan SOL tidak terjangkau (${e instanceof Error ? e.message : String(e)})` };
+  }
+}
+
 export const DEVNET = {
   rpc: "https://api.devnet.solana.com",
   programId: new PublicKey("GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y"),
@@ -124,9 +150,17 @@ export const LOW = { sol: 0.003, usdc: 10 };
 /** Fund the wallet if it is low on SOL or mUSDC. */
 export async function ensureFunded(connection: Connection, owner: PublicKey) {
   const before = await getBalances(connection, owner);
-  if (before.sol >= LOW.sol && before.usdc >= LOW.usdc) return { balances: before, fund: null };
+  if (before.sol >= LOW.sol && before.usdc >= LOW.usdc) return { balances: before, fund: null, solFund: null };
   const fund = await fundBurner(connection, owner);
-  return { balances: fund.funded ? await getBalances(connection, owner) : before, fund };
+  let balances = fund.funded ? await getBalances(connection, owner) : before;
+  // Faucet pm-AMM tidak memberi SOL (cadangannya kosong), jadi minta SOL
+  // ke layanan pendanaan di Codespace bila SOL burner masih di bawah batas.
+  let solFund: { funded: boolean; signature?: string; reason?: string } | null = null;
+  if (balances.sol < LOW.sol) {
+    solFund = await requestSolFunding(owner);
+    if (solFund.funded) balances = await getBalances(connection, owner);
+  }
+  return { balances, fund, solFund };
 }
 
 // ---- signing client -------------------------------------------------------

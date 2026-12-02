@@ -6,3 +6,5 @@ market-current.json
 market-74.json
 market-auto.json
 result-*.json
+sol-faucet/funded.json
+sol-faucet/*.log

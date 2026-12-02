@@ -7,7 +7,7 @@ import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import MARKET from "./market.json";
-import { loadOrCreateBurner, ensureFunded, createBurnerClient, getBalances, exportBurner, resetBurner } from "./burner.ts";
+import { loadOrCreateBurner, ensureFunded, requestSolFunding, createBurnerClient, getBalances, exportBurner, resetBurner } from "./burner.ts";
 import { quoteSwap, minOutput, marketState, fetchMarkets } from "./helpers/pm-amm-helpers.ts";
 import MARKETS from "./markets.json";
 
@@ -93,7 +93,9 @@ connectedPubkey = burnerKp.publicKey;
 walletMode = "burner";
 await refreshBurner();
 const b = f.balances;
-setStatus(f.fund && f.fund.funded ? "Dompet burner siap - didanai " + fmt(f.fund.usdc, 2) + " mUSDC + " + fmt(f.fund.sol, 2) + " SOL." : "Dompet burner siap - saldo " + fmt(b.sol, 2) + " SOL, " + fmt(b.usdc, 2) + " mUSDC.");
+if (f.solFund && f.solFund.funded) setStatus("Dompet burner siap - didanai " + fmt(f.fund ? f.fund.usdc : b.usdc, 2) + " mUSDC + 0,03 SOL (layanan pendanaan).");
+  else if (f.fund && f.fund.funded) setStatus("Dompet burner siap - didanai " + fmt(f.fund.usdc, 2) + " mUSDC + " + fmt(f.fund.sol, 2) + " SOL.");
+  else setStatus("Dompet burner siap - saldo " + fmt(b.sol, 2) + " SOL, " + fmt(b.usdc, 2) + " mUSDC.");
 await refreshAll();
 } catch (e) {
 setStatus("Dompet burner gagal: " + (e && e.message ? e.message : e));
@@ -352,6 +354,15 @@ const bc = $("burnerCopyBtn");
 if (bc) bc.addEventListener("click", async () => { if (burnerKp) { try { await navigator.clipboard.writeText(burnerKp.publicKey.toBase58()); setStatus("Alamat burner disalin."); } catch (e) { setStatus("Alamat burner: " + burnerKp.publicKey.toBase58()); } } });
 const al = $("addLiqBtn");
 if (al) al.addEventListener("click", addLiquidity);
+const gs = $("getSolBtn");
+if (gs) gs.addEventListener("click", async () => {
+  if (!burnerKp) return;
+  setStatus("Meminta SOL dari layanan pendanaan...");
+  const r = await requestSolFunding(burnerKp.publicKey);
+  if (r.funded) { setStatus("SOL diterima: 0,03 SOL."); await refreshBurner(); }
+  else setStatus("Dapatkan SOL gagal: " + (r.reason || "coba lagi nanti"));
+});
+
 initBurner();
 
 

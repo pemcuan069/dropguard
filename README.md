@@ -51,6 +51,21 @@ npm run dev
 
 Lalu buka http://localhost:3000 di browser. Frontend memakai file `frontend/market.json` untuk pasar terakhir yang ditampilkan. Untuk membeli, ikuti [Cara memakai](#cara-memakai) di atas.
 
+## Pendanaan SOL dompet burner
+
+Dompet burner baru di browser pengunjung mendapat 1.000 mUSDC dari faucet
+pm-AMM, tapi faucet itu tidak memberi SOL, jadi pengunjung tidak bisa bayar
+biaya transaksi. Layanan kecil `sol-faucet/` di Codespace ini memberi
+0,03 SOL devnet ke burner baru, otomatis saat halaman membuat dompet
+(tombol **Dapatkan SOL** di halaman bisa dipakai untuk mencoba lagi).
+
+Batas aman: satu alamat hanya didanai sekali, jumlah tetap 0,03 SOL,
+batas harian total 1 SOL, alamat harus sudah memegang mUSDC dari faucet
+pm-AMM, dan layanan berhenti bila cadangan dompet latihan menipis.
+Detail dan cara menyalakan lagi ada di `sol-faucet/README.md`. Kalau
+Codespace mati, pendanaan ikut mati sampai layanan dinyalakan lagi
+(`./sol-faucet/start.sh` lalu port 8787 dijadikan Public).
+
 ## Cara menjalankan skrip pasar
 
 Di Codespace ini saja:
