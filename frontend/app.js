@@ -1,13 +1,16 @@
 // DropGuard — halaman latihan, devnet saja.
 // Baca data pasar dari devnet (RPC publik) + harga SOL/USD dari CoinGecko (publik, gratis).
-// Beli hanya terjadi kalau pengguna menekan tombol Beli dan menyetujui di Phantom.
-// Halaman ini TIDAK pernah meminta seed phrase dan TIDAK menyimpan private key.
+// Beli hanya terjadi kalau pengguna menekan tombol Beli. Dompet burner menandatangani sendiri tanpa popup; Phantom tetap tersedia sebagai pilihan kedua.
+// Dompet burner: kunci dibuat di browser dan disimpan di localStorage pengunjung (devnet saja). Jangan pernah memasukkan seed phrase.
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
 import { priceFromReserves, i80f48ToNumber } from "@pm-amm/sdk/math";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import MARKET from "./market.json";
+import { loadOrCreateBurner, ensureFunded, createBurnerClient, getBalances, exportBurner, resetBurner } from "./burner.ts";
+import { quoteSwap, minOutput, marketState, fetchMarkets } from "./helpers/pm-amm-helpers.ts";
+import MARKETS from "./markets.json";
 
 // Target X diambil dari market.json: targetPriceUsd, atau harga awal bila tidak ada.
 const PROGRAM_ID = new PublicKey(MARKET.programId);
@@ -44,6 +47,41 @@ let connectedPubkey = null;
 let yesMint = null;
 let noMint = null;
 
+let burnerKp = null;
+let burnerClient = null;
+let walletMode = "burner";
+let priceHist = [];
+async function refreshBurner() {
+if (!burnerKp) return;
+try {
+const b = await getBalances(conn, burnerKp.publicKey);
+const a = $("burnerAddr");
+if (a) a.textContent = burnerKp.publicKey.toBase58();
+const s = $("burnerBal");
+if (s) s.textContent = b.sol.toFixed(4) + " SOL, " + b.usdc.toFixed(2) + " mUSDC";
+const w = $("walletAddr");
+if (w) w.textContent = "Burner: " + burnerKp.publicKey.toBase58();
+} catch (e) {}
+}
+async function initBurner() {
+try {
+setStatus("Membuat dompet burner...");
+burnerKp = loadOrCreateBurner();
+const f = await ensureFunded(conn, burnerKp.publicKey);
+burnerClient = createBurnerClient(conn, burnerKp);
+tradeClient = burnerClient;
+connectedPubkey = burnerKp.publicKey;
+walletMode = "burner";
+await refreshBurner();
+const b = f.balances;
+setStatus(f.fund && f.fund.funded ? "Dompet burner siap - didanai " + f.fund.usdc + " mUSDC + " + f.fund.sol + " SOL." : "Dompet burner siap - saldo " + b.sol.toFixed(4) + " SOL, " + b.usdc.toFixed(2) + " mUSDC.");
+await refreshAll();
+} catch (e) {
+setStatus("Dompet burner gagal: " + (e && e.message ? e.message : e));
+}
+}
+
+
 async function loadMarket() {
   const m = await readClient.fetchMarket(MARKET_PDA);
   // Harga mengikuti skrip latihan buy.cjs: priceFromReserves(reserveYes, reserveNo, lZero).
@@ -66,8 +104,22 @@ async function loadMarket() {
   $("countdown").textContent =
     remain > 0 ? "sisa " + Math.floor(remain / 60) + " mnt " + (remain % 60) + " dtk" : "sudah berakhir";
   $("marketStatus").textContent = m.resolved
+
     ? "selesai — pemenang: " + (Number(m.winningSide) === 1 ? "YA" : "TIDAK")
     : "masih berjalan";
+
+try {
+const now = Math.floor(Date.now() / 1000);
+const st = marketState(m, now);
+const qy = quoteSwap(m, "usdcToYes", 5000000, now);
+const qn = quoteSwap(m, "usdcToNo", 5000000, now);
+const oy = $("obYes");
+if (oy) oy.textContent = "YA 5 mUSDC -> " + fmt(qy.out / 1e6, 2) + " YES (rata-rata " + fmt(qy.avgPrice, 4) + ")";
+const on = $("obNo");
+if (on) on.textContent = "TIDAK 5 mUSDC -> " + fmt(qn.out / 1e6, 2) + " NO (rata-rata " + fmt(qn.avgPrice, 4) + ")";
+const rv = $("reserves");
+if (rv) rv.textContent = "Cadangan: YES " + fmt(st.x / 1e6, 2) + " - NO " + fmt(st.y / 1e6, 2) + " - peluang YA " + (st.price * 100).toFixed(1) + "%";
+} catch (e) {}
 }
 
 async function loadSol() {
@@ -77,6 +129,41 @@ async function loadSol() {
   $("solPrice").textContent = fmtUsd(price);
   const aboveTarget = price > TARGET_PRICE;
   $("solChange").textContent = "Harga awal " + fmtUsd(START_PRICE) + " | saat ini " + (aboveTarget ? "di atas" : "di bawah atau sama dengan") + " target " + fmtUsd(TARGET_PRICE) + " | YA menang kalau di atas " + fmtUsd(TARGET_PRICE) + " saat berakhir";
+
+priceHist.push(price);
+if (priceHist.length > 60) priceHist.shift();
+const tp = $("targetPrice");
+if (tp) tp.textContent = fmtUsd(TARGET_PRICE);
+const pd = $("priceDiff");
+if (pd) pd.textContent = (price > TARGET_PRICE ? "Di atas target " : "Di bawah target ") + fmtUsd(Math.abs(price - TARGET_PRICE));
+drawChart();
+
+}
+
+
+function drawChart() {
+const c = $("priceChart");
+if (!c || priceHist.length < 2) return;
+const x = c.getContext("2d");
+const w = c.width;
+const h = c.height;
+x.clearRect(0, 0, w, h);
+const all = priceHist.concat([TARGET_PRICE]);
+const lo = Math.min.apply(null, all);
+const hi = Math.max.apply(null, all);
+const span = (hi - lo) || 1;
+const px = (i) => (i / (priceHist.length - 1)) * (w - 8) + 4;
+const py = (v) => h - 4 - ((v - lo) / span) * (h - 8);
+x.strokeStyle = "#999999";
+x.beginPath();
+x.moveTo(0, py(TARGET_PRICE));
+x.lineTo(w, py(TARGET_PRICE));
+x.stroke();
+x.strokeStyle = "#2e7d32";
+x.lineWidth = 2;
+x.beginPath();
+priceHist.forEach((v, i) => { if (i === 0) x.moveTo(px(i), py(v)); else x.lineTo(px(i), py(v)); });
+x.stroke();
 }
 
 async function loadPositions() {
@@ -136,8 +223,10 @@ async function buy(side) {
   const amountRaw = Math.round(amount * 1e6); // mUSDC 6 desimal, sama seperti buy.cjs (5 mUSDC = 5000000)
   const direction = side === "yes" ? "usdcToYes" : "usdcToNo";
   try {
-    setStatus("Mengirim transaksi beli " + (side === "yes" ? "YA" : "TIDAK") + " sebesar " + amount + " mUSDC… setujui di Phantom.");
-    const sig = await tradeClient.send.swap(MARKET_PDA, direction, amountRaw, 1);
+    setStatus("Mengirim transaksi beli " + (side === "yes" ? "YA" : "TIDAK") + " sebesar " + amount + " mUSDC" + (walletMode === "burner" ? " (dompet burner, tanpa popup)..." : "... setujui di Phantom."));
+    let minOut = 1;
+    try { const mq = await readClient.fetchMarket(MARKET_PDA); minOut = minOutput(quoteSwap(mq, direction, amountRaw)); } catch (e) {}
+    const sig = await tradeClient.send.swap(MARKET_PDA, direction, amountRaw, minOut);
     setStatus("Transaksi terkirim. Signature: " + sig + "\nMemuat ulang harga dan posisi…");
     await refreshAll();
   } catch (e) {
@@ -167,5 +256,47 @@ $("pda").textContent = MARKET_PDA.toBase58();
 $("connectBtn").addEventListener("click", connectWallet);
 $("buyYesBtn").addEventListener("click", () => buy("yes"));
 $("buyNoBtn").addEventListener("click", () => buy("no"));
+
+const bn = $("burnerNewBtn");
+if (bn) bn.addEventListener("click", async () => { resetBurner(); burnerKp = null; await initBurner(); });
+const bc = $("burnerCopyBtn");
+if (bc) bc.addEventListener("click", async () => { if (burnerKp) { try { await navigator.clipboard.writeText(burnerKp.publicKey.toBase58()); setStatus("Alamat burner disalin."); } catch (e) { setStatus("Alamat burner: " + burnerKp.publicKey.toBase58()); } } });
+const al = $("addLiqBtn");
+if (al) al.addEventListener("click", addLiquidity);
+initBurner();
+loadLiveMarkets();
+
+
+async function addLiquidity() {
+if (!tradeClient) { setStatus("Dompet burner belum siap."); return; }
+const amt = Number($("liqAmount").value);
+if (!Number.isFinite(amt) || amt <= 0) { setStatus("Jumlah likuiditas tidak valid."); return; }
+try {
+setStatus("Menambah likuiditas " + amt + " mUSDC...");
+const sig = await tradeClient.send.depositLiquidity(MARKET_PDA, amt);
+setStatus("Likuiditas ditambah. Signature: " + sig);
+await refreshAll();
+} catch (e) { setStatus("Tambah likuiditas gagal: " + (e && e.message ? e.message : e)); }
+}
+async function loadLiveMarkets() {
+const el = $("liveMarkets");
+if (!el) return;
+try {
+const pdas = MARKETS.map((mk) => new PublicKey(mk.marketPda));
+const list = await fetchMarkets(readClient, pdas);
+el.innerHTML = "";
+list.forEach((mm, i) => {
+const mk = MARKETS[i];
+const d = document.createElement("div");
+d.className = "card";
+if (!mm) { d.textContent = mk.question + " - data belum tersedia."; el.appendChild(d); return; }
+const st = marketState(mm);
+const live = st.expired ? "berakhir" : "live - sisa " + Math.floor(st.secondsLeft / 60) + " mnt";
+d.innerHTML = "<b>" + mk.question + "</b><br/>Target " + fmtUsd(mk.targetPriceUsd || mk.startPrice) + " - YA " + (st.price * 100).toFixed(1) + "% - NO " + ((1 - st.price) * 100).toFixed(1) + "%<br/><span class='muted'>" + live + " - marketId " + mk.marketId + "</span>";
+el.appendChild(d);
+});
+} catch (e) { el.textContent = "Gagal memuat Live Markets: " + (e && e.message ? e.message : e) }
+}
+
 refreshAll();
 setInterval(() => { if (!document.hidden) refreshAll(); }, REFRESH_MS);

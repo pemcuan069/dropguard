@@ -14,6 +14,7 @@ body { font-family: system-ui, sans-serif; max-width: 780px; margin: 24px auto; 
 button { padding: 10px 16px; font-size: 16px; border-radius: 8px; border: 1px solid #999; cursor: pointer; background: #fff; }
 button.buy-yes { background: #e6f7e6; border-color: #2e7d32; }
 button.buy-no { background: #fdecea; border-color: #b71c1c; }
+button.big { font-size: 20px; font-weight: 700; padding: 16px 10px; }
 input { padding: 10px; font-size: 16px; width: 120px; }
 #status { white-space: pre-wrap; }
 .warn { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 8px; padding: 10px; }
@@ -23,7 +24,7 @@ code { word-break: break-all; }
 <body>
 <h1>DropGuard</h1>
 <p class="muted">Pasar latihan — <strong>devnet saja</strong>. Bukan mainnet, bukan lomba.</p>
-<div class="warn">Halaman latihan. Jangan pernah memasukkan seed phrase di mana pun. Halaman ini tidak pernah meminta atau menyimpan private key.</div>
+<div class="warn">Halaman latihan (devnet saja). Dompet burner dibuat otomatis di browser ini dan kuncinya disimpan di localStorage browser ini. Jangan pernah memasukkan seed phrase di mana pun.</div>
 <div class="card">
 <div class="muted">Pertanyaan pasar pasar (marketId <span id="marketId">…</span>)</div>
 <h2 id="question">…</h2>
@@ -33,9 +34,15 @@ code { word-break: break-all; }
 </div>
 <div class="row">
 <div class="card">
-<div class="muted">Harga SOL sekarang (CoinGecko SOL/USD)</div>
+<div class="muted">Price To Beat (target X)</div>
+
+<div class="big" id="targetPrice">...</div>
+<div class="muted">Live Price (CoinGecko SOL/USD)</div>
+
 <div class="big" id="solPrice">…</div>
+<div id="priceDiff">...</div>
 <div id="solChange">…</div>
+<canvas id="priceChart" width="700" height="120" style="width: 100%; border: 1px solid #ddd; border-radius: 8px;"></canvas>
 </div>
 <div class="card">
 <div class="muted">Harga YES (per 1 token YES)</div>
@@ -48,6 +55,14 @@ code { word-break: break-all; }
 <div id="noPct">…</div>
 </div>
 </div>
+
+<div class="card">
+<h3>Order Book (indikatif)</h3>
+<div id="obYes">...</div>
+<div id="obNo">...</div>
+<div id="reserves" class="muted">...</div>
+</div>
+
 <div class="card">
 <h3>Aturan harga v2 (bahasa sederhana)</h3>
 <ul>
@@ -64,20 +79,42 @@ code { word-break: break-all; }
 <button id="connectBtn">Sambungkan Wallet (Phantom, devnet)</button>
 <div id="walletAddr" class="muted">Belum tersambung.</div>
 <div id="positions">Posisi: sambungkan wallet untuk melihat YES / NO / mUSDC.</div>
+
+<div id="burnerAddr" class="muted">Dompet burner: membuat...</div>
+<div id="burnerBal" class="muted">...</div>
+<div style="margin-top: 8px;">
+<button id="burnerCopyBtn">Salin alamat burner</button>
+<button id="burnerNewBtn">Buat dompet burner baru</button>
+</div>
+
 </div>
 <div class="card">
 <h3>Beli</h3>
 <label>Jumlah (mUSDC): <input id="amount" type="number" min="0.1" step="0.1" value="5" /></label>
 <div class="row" style="margin-top: 10px">
-<button id="buyYesBtn" class="buy-yes">Beli YA</button>
-<button id="buyNoBtn" class="buy-no">Beli TIDAK</button>
+<button id="buyYesBtn" class="buy-yes big">Trade Up - Beli YA</button>
+<button id="buyNoBtn" class="buy-no big">Trade Down - Beli TIDAK</button>
 </div>
-<p class="muted">Beli butuh wallet tersambung dan persetujuan transaksi di Phantom. Pembelian tidak dilakukan otomatis — hanya kalau tombol di atas ditekan.</p>
+<p class="muted">Dompet burner aktif: beli ditandatangani otomatis tanpa popup Phantom. Phantom tetap tersedia lewat tombol Sambungkan Wallet. Pembelian tidak dilakukan otomatis - hanya kalau tombol di atas ditekan.</p>
 </div>
+
+<div class="card">
+<h3>Add Liquidity</h3>
+<label>Jumlah (mUSDC): <input id="liqAmount" type="number" min="1" step="1" value="10" /></label>
+<button id="addLiqBtn">Tambah likuiditas</button>
+<div class="muted">Menambah likuiditas ke pasar aktif dengan dompet burner (devnet).</div>
+</div>
+
 <div class="card">
 <h3>Status</h3>
 <div id="status">Memuat data pasar…</div>
 </div>
+
+<div class="card">
+<h3>Live Markets</h3>
+<div id="liveMarkets">Memuat pasar...</div>
+</div>
+
 <script>window.addEventListener("error",function(e){var el=document.getElementById("status");if(el){el.textContent="Error halaman: "+(e.message||e.filename);}});window.addEventListener("unhandledrejection",function(e){var el=document.getElementById("status");if(el){el.textContent="Error janji: "+(e.reason&&e.reason.message?e.reason.message:e.reason);}});</script>
 <script type="module" src="/buffer-shim.js"></script>
 <script type="module" src="/app.js"></script>
