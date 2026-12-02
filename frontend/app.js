@@ -5,7 +5,6 @@
 import { Connection, Keypair, PublicKey } from "@solana/web3.js";
 import { AnchorProvider } from "@anchor-lang/core";
 import { PmAmmClient } from "@pm-amm/sdk";
-import { priceFromReserves, i80f48ToNumber } from "@pm-amm/sdk/math";
 import { getAssociatedTokenAddressSync } from "@solana/spl-token";
 import MARKET from "./market.json";
 import { loadOrCreateBurner, ensureFunded, createBurnerClient, getBalances, exportBurner, resetBurner } from "./burner.ts";
@@ -106,14 +105,12 @@ setStatus("Dompet burner gagal: " + (e && e.message ? e.message : e));
 
 async function loadMarket() {
   const m = await readClient.fetchMarket(MARKET_PDA);
-  // Harga mengikuti skrip latihan buy.cjs: priceFromReserves(reserveYes, reserveNo, lZero).
-  // (Dicek: rumus ini menghasilkan 0.3913626868021274, sama persis dengan
-  // priceAfterBuys di market3.json.)
-  const yes = priceFromReserves(
-    i80f48ToNumber(m.reserveYes),
-    i80f48ToNumber(m.reserveNo),
-    i80f48ToNumber(m.lZero)
-  );
+  // Harga kartu utama memakai marketState - sama seperti Live Markets,
+  // baris Cadangan, dan harga beli - supaya satu rumus di semua tempat.
+  // (priceFromReserves di SDK sendiri benar: capitalPhi((y-x)/lEff);
+  // yang salah di sini adalah argumen ketiganya lZero, bukan lEff(now),
+  // dan cadangan mentah tanpa penskalaan waktu.)
+  const yes = marketState(m, Math.floor(Date.now() / 1000)).price;
   const no = 1 - yes;
   $("yesPrice").textContent = fmt(yes) + " mUSDC";
   $("yesPct").textContent = "≈ " + (yes * 100).toFixed(1) + "% (peluang menurut pasar)";
