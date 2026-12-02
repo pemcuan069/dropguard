@@ -98,6 +98,8 @@ setStatus(f.fund && f.fund.funded ? "Dompet burner siap - didanai " + fmt(f.fund
 await refreshAll();
 } catch (e) {
 setStatus("Dompet burner gagal: " + (e && e.message ? e.message : e));
+    const _ba = $("burnerAddr"); if (_ba && _ba.textContent === "Memuat...") _ba.textContent = "Dompet burner belum tersedia — coba muat ulang halaman.";
+    const _bb = $("burnerBal"); if (_bb && _bb.textContent === "Memuat...") _bb.textContent = "Saldo belum tersedia.";
 }
 }
 
@@ -300,7 +302,14 @@ async function refreshAll() {
   if (refreshing) return;
   refreshing = true;
   try {
-    await Promise.allSettled([loadMarket(), loadSol(), ...(connectedPubkey ? [loadPositions()] : [])]);
+    const [mkt] = await Promise.allSettled([loadMarket(), loadSol(), loadLiveMarkets(), ...(connectedPubkey ? [loadPositions()] : [])]);
+    if (mkt.status === "rejected") {
+      const yp = $("yesPrice"); if (yp && yp.textContent === "Memuat...") yp.textContent = "—";
+      const yq = $("yesPct"); if (yq && yq.textContent === "Memuat...") yq.textContent = "Harga YA belum tersedia (RPC devnet membatasi).";
+      const np = $("noPrice"); if (np && np.textContent === "Memuat...") np.textContent = "—";
+      const nq = $("noPct"); if (nq && nq.textContent === "Memuat...") nq.textContent = "Harga TIDAK belum tersedia (RPC devnet membatasi).";
+      ["obYes", "obNo", "reserves"].forEach((id) => { const el = document.getElementById(id); if (el && el.textContent === "Memuat...") el.textContent = "Order Book belum tersedia."; });
+    }
     setStatus("Data diperbarui " + fmtTanggalWIB(new Date()) + ". Refresh otomatis tiap 20 detik.");
   } catch (e) {
     setStatus("Gagal memuat data (mungkin RPC devnet membatasi — 429): " + (e && e.message ? e.message : e) + ". Coba lagi beberapa detik lagi.");
@@ -347,7 +356,6 @@ if (bc) bc.addEventListener("click", async () => { if (burnerKp) { try { await n
 const al = $("addLiqBtn");
 if (al) al.addEventListener("click", addLiquidity);
 initBurner();
-loadLiveMarkets();
 
 
 async function addLiquidity() {
