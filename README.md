@@ -2,6 +2,33 @@
 
 DropGuard adalah pasar prediksi di Solana devnet. Pertanyaannya sederhana: "Will SOL be above $X in 1 hour?", dengan X = harga CoinGecko SOL/USD saat pasar dibuat.
 
+Coba langsung: https://pemcuan069.github.io/dropguard/ — devnet saja, bukan mainnet.
+
+## Kenapa pm-AMM
+
+pm-AMM adalah inti produk DropGuard, bukan tambahan. Pasar prediksi butuh harga yang selalu tersedia tanpa menunggu lawan dagang, dan pm-AMM menyediakannya lewat kolam likuiditas USDC: selama pasar aktif, siapa pun bisa langsung membeli YA atau TIDAK pada harga yang dihitung dari kolam.
+
+Program pm-AMM (Anchor) berjalan di Solana devnet, program ID `GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`.
+
+Batasannya, jujur saja:
+- Resolusi masih manual oleh pembuat pasar (belum ada oracle): hasil pasar ditentukan oleh pembuat pasar dari harga akhir CoinGecko, bukan oleh oracle on-chain.
+- Belum ada audit pihak ketiga.
+
+## Video demo
+
+[video/demo.mp4](video/demo.mp4) — durasi 2 menit 25 detik, tanpa suara. Demo memakai pasar 197869007042231 dengan target $73.
+
+## Cara memakai
+
+Cara utama adalah dompet burner:
+1. Buka halaman — dompet burner dibuat otomatis di browser.
+2. Dompet mendapat 1.000 mUSDC.
+3. Langsung klik Beli YA / Beli TIDAK. Tidak perlu instal dompet dan tidak perlu Phantom.
+
+Pilihan kedua: sambungkan wallet Phantom yang sudah di-set ke devnet.
+
+Jujur saja: dompet burner butuh sedikit SOL devnet untuk biaya transaksi. Faucet pm-AMM memberi mUSDC, tapi tidak memberi SOL.
+
 Aturan sekarang:
 
 - X = harga CoinGecko SOL/USD saat pasar dibuat (harga awal pasar).
@@ -9,6 +36,8 @@ Aturan sekarang:
 - TIDAK menang bila harga akhir X atau kurang.
 - Harga hanya dari CoinGecko, gratis, tanpa API key. Binance tidak dipakai sebagai sumber harga.
 - Hanya devnet. Uang yang dipakai hanya uang palsu devnet (mUSDC dan SOL devnet). Tidak ada nilai nyata. Jangan kirim uang asli dan jangan pakai di mainnet.
+- Fee 2% per jual beli: setengah untuk protokol, setengah untuk pembuat pasar.
+- Pasar aktif dijaga otomatis oleh `keeper.cjs` di dropguard-practice: cek tiap 5 menit, berhenti sendiri 9 Des 2026 04:00 WIB.
 
 ## Cara menjalankan frontend
 
@@ -20,7 +49,7 @@ npm install
 npm run dev
 ```
 
-Lalu buka http://localhost:3000 di browser. Frontend memakai file `frontend/market.json` untuk pasar terakhir yang ditampilkan. Untuk membeli, sambungkan wallet Phantom yang sudah di-set ke devnet.
+Lalu buka http://localhost:3000 di browser. Frontend memakai file `frontend/market.json` untuk pasar terakhir yang ditampilkan. Untuk membeli, ikuti [Cara memakai](#cara-memakai) di atas.
 
 ## Cara menjalankan skrip pasar
 
@@ -64,21 +93,3 @@ Pasar-pasar di bawah ini sudah ditutup dan memakai aturan lama saat dibuat. Atur
 ## Keamanan file
 
 - Folder ini TIDAK berisi file wallet (`devnet-wallet.json`), TIDAK berisi `.env`, dan TIDAK berisi kunci apa pun.
-- Kalau skrip dijalankan, skrip akan memakai atau membuat file `devnet-wallet.json` baru di folder kerja saat itu. File itu hanya untuk devnet, jangan dibagikan, jangan di-commit.
-- File `.gitignore` di folder ini sudah berisi `devnet-wallet.json`, `node_modules/`, `*.log`, serta file hasil pasar (`market-current.json`, `market-74.json`, `market-auto.json`, `result-*.json`) karena file hasil itu bisa berisi alamat wallet devnet yang dibuat skrip.
-- Jangan pakai wallet trading lama untuk latihan ini.
-
-## Struktur folder
-
-- `README.md` - penjelasan ini.
-- `package.json` - dependensi skrip (pm-AMM, Solana, Anchor).
-- `market-dropguard-1.json` - hasil pasar pertama (nomor pasar dan data pasar; tanpa alamat wallet).
-- `frontend/` - frontend Vite: `index.html`, `app.js`, `buffer-shim.js`, `market.json`, `vite.config.js`, `package.json`.
-- `frontend/market.json` - data pasar terakhir yang ditampilkan frontend (target 74 USD untuk pasar lama itu; pasar baru memakai X = harga awal).
-- `scripts/balance.cjs` - cek saldo dan mUSDC.
-- `scripts/create-market.cjs` - buat pasar pertama (aturan lama $74).
-- `scripts/auto-market.cjs` - buat pasar otomatis (aturan sekarang, hasil ke `market-current.json`).
-- `scripts/run.cjs` - buat pasar (aturan sekarang, hasil ke `market-current.json`).
-- `scripts/resolve-auto.cjs` - tutup pasar otomatis (aturan lama, hanya untuk pasar lama).
-- `scripts/resolve.cjs` - tutup pasar dan klaim (YA bila harga akhir di atas X, TIDAK bila X atau kurang).
-- `docs/` - catatan lanjutan (saat ini kosong).
