@@ -1,7 +1,7 @@
 [
   {
-    "programId": "GV1FMGHRYBjQLaghE5fnGuYCcPdt3GD5xEX3TwN16y",
-    "usdcMint": "3Wo8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
+    "programId": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "usdcMint": "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ",
     "marketPda": "EesQsyNpxctro2Lpv6oNLBPGuTiLNm2UfHiiP4VUCmZ9",
     "marketId": 257210517572592,
     "targetPriceUsd": 73,
@@ -43,6 +43,8 @@
     "balancesBefore": {
       "sol": 15.899877205,
       "usdc": 1840.525566
-    }
+    },
+    "programId": "GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y",
+    "usdcMint": "3WQ8hCqTNwjrh8WzE2XyoZoUrd1miPcwWfMkmFPUMEWZ"
   }
 ]
