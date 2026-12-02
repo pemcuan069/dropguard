@@ -93,3 +93,22 @@ Pasar-pasar di bawah ini sudah ditutup dan memakai aturan lama saat dibuat. Atur
 ## Keamanan file
 
 - Folder ini TIDAK berisi file wallet (`devnet-wallet.json`), TIDAK berisi `.env`, dan TIDAK berisi kunci apa pun.
+
+- Kalau skrip dijalankan, skrip akan memakai atau membuat file `devnet-wallet.json` baru di folder kerja saat itu. File itu hanya untuk devnet, jangan dibagikan, jangan di-commit.
+- File `.gitignore` di folder ini sudah berisi `devnet-wallet.json`, `node_modules/`, `*.log`, serta file hasil pasar (`market-current.json`, `market-74.json`, `market-auto.json`, `result-*.json`) karena file hasil itu bisa berisi alamat wallet devnet yang dibuat skrip.
+- Jangan pakai wallet trading lama untuk latihan ini.
+
+## Struktur folder
+
+- `README.md` - penjelasan ini.
+- `package.json` - dependensi skrip (pm-AMM, Solana, Anchor).
+- `market-dropguard-1.json` - hasil pasar pertama (nomor pasar dan data pasar; tanpa alamat wallet).
+- `frontend/` - frontend Vite: `index.html`, `app.js`, `buffer-shim.js`, `market.json`, `vite.config.js`, `package.json`.
+- `frontend/market.json` - data pasar terakhir yang ditampilkan frontend (target 74 USD untuk pasar lama itu; pasar baru memakai X = harga awal).
+- `scripts/balance.cjs` - cek saldo dan mUSDC.
+- `scripts/create-market.cjs` - buat pasar pertama (aturan lama $74).
+- `scripts/auto-market.cjs` - buat pasar otomatis (aturan sekarang, hasil ke `market-current.json`).
+- `scripts/run.cjs` - buat pasar (aturan sekarang, hasil ke `market-current.json`).
+- `scripts/resolve-auto.cjs` - tutup pasar otomatis (aturan lama, hanya untuk pasar lama).
+- `scripts/resolve.cjs` - tutup pasar dan klaim (YA bila harga akhir di atas X, TIDAK bila X atau kurang).
+- `docs/` - catatan lanjutan (saat ini kosong).
